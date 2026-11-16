@@ -121,7 +121,7 @@ def sphere_descent(Phi, gradPhi, x_start, eps=0.01, max_iter=2000, h0=1.0):
             if Fb < Fx:
                 break
             h_curr /= 2.0
-            if h_curr < 1e-10:         
+            if h_curr < 1e-10:        
                 return x, k - 1, n_f, n_g, [], False
         x, Fx, h = xb, Fb, h_curr
     return x, max_iter - 1, n_f, n_g, [], False

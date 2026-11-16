@@ -1,29 +1,5 @@
 import numpy as np
 
-def g_constraint(x):
-    """Обмеження g(x) <= 0."""
-    return 4.0 - x[0] - x[1]
-
-def grad_g(x):
-    """Градієнт обмеження: (-1, -1)."""
-    return np.array([-1.0, -1.0])
-
-def penalty_wrappers(F, gradF, r):
-    """
-    Зовнішній квадратичний штраф:
-        Phi_r(x)      = F(x) + r * [max(0, g(x))]^2
-        grad Phi_r(x) = gradF(x) + 2 r max(0, g(x)) grad g(x)
-    """
-    def Phi(x):
-        s = max(0.0, g_constraint(x))
-        return F(x) + r * s ** 2
-
-    def gradPhi(x):
-        s = max(0.0, g_constraint(x))
-        return np.asarray(gradF(x), dtype=float) + 2.0 * r * s * grad_g(x)
-
-    return Phi, gradPhi
-
 def svenn_search(f, x, d, delta0=0.01):
     """Свенн уздовж d; повертає [a, b], що містить мінімум."""
     h0 = 0.0
@@ -70,7 +46,6 @@ def golden_section_search(f, x, d, a, b, eps=1e-4):
             h2 = a + tau * (b - a)
             f2 = f(x + h2 * d)
     return (a + b) / 2.0
-
 
 def fletcher_reeves_inner(Phi, gradPhi, x_start, eps=0.01, max_iter=100, guard_inf=False, eps_line=1e-4):
     """
@@ -131,57 +106,3 @@ def fletcher_reeves_inner(Phi, gradPhi, x_start, eps=0.01, max_iter=100, guard_i
         k += 1
 
     return x, k, calls["f"], calls["g"], history, converged
-
-def run_sumt(F, gradF, x0, r0=1.0, c=10.0, eps=0.01, eps_inner=None,
-             max_iter_inner=500, max_outer=20):
-    """
-    Зовнішні ітерації: r_k = r0 * c^(k-1), теплий старт з x(r_{k-1}).
-    Зупинка: r * [max(0, g)]^2 <= eps.
-    """
-    if eps_inner is None:
-        eps_inner = eps
-
-    r = r0
-    x_curr = np.array(x0, dtype=float)
-    protocol = []
-    total_n_f = 0
-    total_n_grad = 0
-    r1_full_history = None
-
-    for k in range(1, max_outer + 1):
-        Phi, gradPhi = penalty_wrappers(F, gradF, r)
-        x_next, fr_iters, n_f, n_grad, history_inner, conv = fletcher_reeves_inner(
-            Phi, gradPhi, x_curr, eps=eps_inner, max_iter=max_iter_inner)
-
-        if k == 1:
-            r1_full_history = history_inner
-
-        total_n_f += n_f
-        total_n_grad += n_grad
-
-        val_g = g_constraint(x_next)
-        s = max(0.0, val_g)
-        r_P = r * s ** 2
-
-        protocol.append({
-            "k": k, "r": r, "start_x": x_curr.copy(),
-            "fr_iters": fr_iters, "n_f": n_f, "n_grad": n_grad,
-            "converged": conv,
-            "x_r": x_next.copy(), "F": F(x_next), "g": val_g,
-            "r_P": r_P, "lam_est": 2.0 * r * s,
-            "total_n_f": total_n_f, "total_n_grad": total_n_grad,
-        })
-
-        if r_P <= eps:
-            break
-
-        r *= c
-        x_curr = x_next.copy()
-
-    return protocol, r1_full_history
-
-
-def project_to_boundary(x):
-    """Ортогональна проєкція на межу x1 + x2 = 4."""
-    g_val = g_constraint(x)
-    return np.asarray(x, dtype=float) + np.array([g_val / 2.0, g_val / 2.0])
