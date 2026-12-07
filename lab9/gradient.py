@@ -38,13 +38,15 @@ def reset_counters():
 # ==========================================
 # 2. ТОЧНИЙ ЛІНІЙНИЙ ПОШУК (Свенн + Золотий переріз)
 # ==========================================
-def svenn_search(x, d, delta0=0.01):
+def svenn_search(x, d, delta0=0.01, func=None):
     """Алгоритм Свенна для пошуку початкового інтервалу [a, b] уздовж напрямку d"""
+    if func is None:
+        func = oracle_F
     h0 = 0.0
-    f0 = oracle_F(x + h0 * d)
+    f0 = func(x + h0 * d)
 
     h1 = h0 + delta0
-    f1 = oracle_F(x + h1 * d)
+    f1 = func(x + h1 * d)
     
     if f1 < f0:
         step = delta0
@@ -55,14 +57,15 @@ def svenn_search(x, d, delta0=0.01):
         step = -delta0
         h_prev = h0
         h_cur = h0 + step
-        f_cur = oracle_F(x + h_cur * d)
+        f_cur = func(x + h_cur * d)
         if f_cur >= f0:
-            return min(h0, h_cur), max(h0, h_cur)
+            # мінімум між -delta0 і +delta0 (обидва сусіди гірші за h0)
+            return h_cur, h1
 
     k = 1
     while k < 50:
         h_new = h_cur + (2.0 ** k) * step
-        f_new = oracle_F(x + h_new * d)
+        f_new = func(x + h_new * d)
         if f_new >= f_cur:
             break
         h_prev, h_cur, f_cur = h_cur, h_new, f_new
@@ -70,41 +73,44 @@ def svenn_search(x, d, delta0=0.01):
         
     return min(h_prev, h_new), max(h_prev, h_new)
 
-def golden_section_search(x, d, a, b, eps=1e-4):
+def golden_section_search(x, d, a, b, eps=1e-6, func=None):
     """Метод золотого перерізу для точного пошуку кроку h"""
+    if func is None:
+        func = oracle_F
     tau = (np.sqrt(5.0) - 1.0) / 2.0
     h1 = b - tau * (b - a)
     h2 = a + tau * (b - a)
-    f1 = oracle_F(x + h1 * d)
-    f2 = oracle_F(x + h2 * d)
+    f1 = func(x + h1 * d)
+    f2 = func(x + h2 * d)
     
     while (b - a) > eps:
         if f1 <= f2:
             b = h2
             h2, f2 = h1, f1
             h1 = b - tau * (b - a)
-            f1 = oracle_F(x + h1 * d)
+            f1 = func(x + h1 * d)
         else:
             a = h1
             h1, f1 = h2, f2
             h2 = a + tau * (b - a)
-            f2 = oracle_F(x + h2 * d)
+            f2 = func(x + h2 * d)
     return (a + b) / 2.0
 
-def exact_line_search(x, d):
-    """Загальна функція лінійного пошуку (Свенн -> Золотий переріз)"""
-    a, b = svenn_search(x, d, delta0=0.01)
-    h_opt = golden_section_search(x, d, a, b, eps=1e-4)
+def exact_line_search(x, d, func=None):
+    """Загальна функція лінійного пошуку (Свенн -> Золотий переріз до 10^-6)"""
+    a, b = svenn_search(x, d, delta0=0.01, func=func)
+    h_opt = golden_section_search(x, d, a, b, eps=1e-6, func=func)
     return h_opt
 
 
 # ==========================================
 # 3 & 4. МЕТОД ФЛЕТЧЕРА-РІВЗА З ПЕРЕВІРКАМИ
 # ==========================================
-def fletcher_reeves_optimization(x0, max_iter=7, tol=0.01):
-    print("\n--- МЕТОД ФЛЕТЧЕРА-РІВЗА (ЛР №9) ---")
-    print(f"{'k':<3} | {'x_k':<18} | {'F(x)':<10} | {'||grad||':<10} | {'beta':<8} | {'h_opt':<8}")
-    print("-" * 75)
+def fletcher_reeves_optimization(x0, max_iter=7, tol=0.01, verbose=True):
+    if verbose:
+        print("\n--- МЕТОД ФЛЕТЧЕРА-РІВЗА (ЛР №9) ---")
+        print(f"{'k':<3} | {'x_k':<18} | {'F(x)':<10} | {'||grad||':<10} | {'beta':<8} | {'h_opt':<8}")
+        print("-" * 75)
     
     x = np.array(x0, dtype=float)
     g = oracle_grad(x)
@@ -118,7 +124,8 @@ def fletcher_reeves_optimization(x0, max_iter=7, tol=0.01):
         f_val = oracle_F(x)
         
         if g_norm < tol:
-            print(f"Збіжність досягнута на ітерації {k}!")
+            if verbose:
+                print(f"Збіжність досягнута на ітерації {k}!")
             break
 
         h = exact_line_search(x, d)
@@ -140,9 +147,10 @@ def fletcher_reeves_optimization(x0, max_iter=7, tol=0.01):
             'd': d.copy(), 'h': h, 'beta': beta
         })
         
-        print(f"{k:<3} | [{x[0]:.4f}, {x[1]:.4f}] | {f_val:<10.4f} | {g_norm:<10.4f} | {beta:<8.4f} | {h:<8.4f}")
+        if verbose:
+            print(f"{k:<3} | [{x[0]:.4f}, {x[1]:.4f}] | {f_val:<10.4f} | {g_norm:<10.4f} | {beta:<8.4f} | {h:<8.4f}")
 
-        if k == 0:
+        if k == 0 and verbose:
             check_1 = np.dot(g_next, d)          
             check_2 = np.dot(d_next, np.dot(Hessian, d))
             check_3 = np.dot(g_next, d_next)       
@@ -176,6 +184,30 @@ def steepest_descent(x0, max_iter=20, tol=0.01):
 
 
 # ==========================================
+# 5а. СФЕРИЧНА МЕТРИКА ЛР 8 (h0 = 1, дроблення навпіл) — для графіка і таблиці
+# ==========================================
+def sphere_gradient_lr8(x0, h0=1.0, tol=0.01, max_iter=2000):
+    x = np.array(x0, dtype=float)
+    Fx = oracle_F(x)
+    h = h0
+    history = [x.copy()]
+    for k in range(max_iter):
+        g = oracle_grad(x)
+        if np.linalg.norm(g) <= tol:
+            break
+        d = -g / np.linalg.norm(g)
+        while True:
+            xb = x + h * d
+            Fb = oracle_F(xb)
+            if Fb < Fx:
+                break
+            h /= 2.0
+        x, Fx = xb, Fb
+        history.append(x.copy())
+    return np.array(history)
+
+
+# ==========================================
 # 7. ФУНКЦІЯ РОЗЕНБРОКА (для перевірки п. 7)
 # ==========================================
 def rosenbrock(x):
@@ -186,18 +218,29 @@ def rosenbrock_grad(x):
     df2 = 200.0 * (x[1] - x[0]**2)
     return np.array([df1, df2], dtype=float)
 
-def optimize_rosenbrock(with_restart=True):
+def oracle_rosen(x):
+    global n_f
+    n_f += 1
+    return rosenbrock(x)
+
+def oracle_rosen_grad(x):
+    global n_grad
+    n_grad += 1
+    return rosenbrock_grad(x)
+
+def optimize_rosenbrock(with_restart=True, tol=1e-3, max_iter=5000):
+    """Флетчер-Рівс на Розенброку: точний лінійний пошук (Свенн + золотий), як і для своєї функції"""
     x = np.array([-1.2, 1.0], dtype=float)
-    g = rosenbrock_grad(x)
+    g = oracle_rosen_grad(x)
     d = -g
     history = [x.copy()]
     
-    for k in range(25):
-        if np.linalg.norm(g) < 1e-3:
+    for k in range(max_iter):
+        if np.linalg.norm(g) < tol:
             break
-        h = 0.001 
+        h = exact_line_search(x, d, func=oracle_rosen)
         x_next = x + h * d
-        g_next = rosenbrock_grad(x_next)
+        g_next = oracle_rosen_grad(x_next)
         
         beta = 0.0 if (with_restart and (k + 1) % 2 == 0) else np.dot(g_next, g_next) / np.dot(g, g)
         d_next = -g_next + beta * d
@@ -209,7 +252,7 @@ def optimize_rosenbrock(with_restart=True):
 # ==========================================
 # 6. ПОБУДОВА ГРАФІКІВ ЛІНІЙ РІВНЯ ТА ТРАЄКТОРІЙ
 # ==========================================
-def plot_trajectories(path_fr, path_sd):
+def plot_trajectories(path_fr, path_sd, path_sph):
     x1 = np.linspace(-1, 9, 150)
     x2 = np.linspace(-3, 4, 150)
     X1, X2 = np.meshgrid(x1, x2)
@@ -219,6 +262,7 @@ def plot_trajectories(path_fr, path_sd):
     contours = plt.contour(X1, X2, Z, levels=25, cmap='viridis')
     plt.clabel(contours, inline=True, fontsize=8)
 
+    plt.plot(path_sph[:, 0], path_sph[:, 1], 'g-.^', label='Сферична метрика ЛР 8 (h0=1)', linewidth=1.5, markersize=4)
     plt.plot(path_sd[:, 0], path_sd[:, 1], 'r--o', label='Антиградієнт (beta=0)', linewidth=2, markersize=5)
     plt.plot(path_fr[:, 0], path_fr[:, 1], 'b-s', label='Флетчер-Рівз (рестарт n=2)', linewidth=2, markersize=6)
 
@@ -253,20 +297,32 @@ if __name__ == "__main__":
     sd_path = steepest_descent(x_start)
     nf_sd, ng_sd = n_f, n_grad
 
+    reset_counters()
+    sph_path = sphere_gradient_lr8(x_start, h0=1.0)
+    nf_sph, ng_sph = n_f, n_grad
+
     print("\n" + "="*60)
     print(f"{'Пункт 8. ЗВЕДЕНА ТАБЛИЦЯ РЕЗУЛЬТАТІВ':^60}")
     print("="*60)
     print(f"{'Метод':<30} | {'Ітерації (n)':<12} | {'Виклики F (N_f)':<15} | {'Виклики grad (N_g)':<18}")
     print("-" * 80)
+    print(f"{'Сферична метрика ЛР 8, h0=1':<30} | {len(sph_path)-1:<12} | {nf_sph:<15} | {ng_sph:<18}")
     print(f"{'Антиградієнт + точний пошук':<30} | {len(sd_path)-1:<12} | {nf_sd:<15} | {ng_sd:<18}")
     print(f"{'Флетчер-Рівз (рестарт n=2)':<30} | {len(fr_path)-1:<12} | {nf_fr:<15} | {ng_fr:<18}")
     print("="*60)
 
-    plot_trajectories(fr_path, sd_path)
+    plot_trajectories(fr_path, sd_path, sph_path)
 
     print("\n[Пункт 7] Тест на функції Розенброка з точки (-1.2, 1.0):")
+    reset_counters()
     path_rosen_restarts = optimize_rosenbrock(with_restart=True)
+    nf_r1, ng_r1 = n_f, n_grad
+    reset_counters()
     path_rosen_no_restart = optimize_rosenbrock(with_restart=False)
-    print(f" Кінцева точка (з рестартами): {path_rosen_restarts[-1]}, F = {rosenbrock(path_rosen_restarts[-1]):.5f}")
-    print(f" Кінцева точка (без рестартів): {path_rosen_no_restart[-1]}, F = {rosenbrock(path_rosen_no_restart[-1]):.5f}")
-    print(" Висновок: Версія з періодичним перезапуском кожні n=2 кроки ефективніше долає нелінійні вигини («жолоби») функції Розенброка.")
+    nf_r2, ng_r2 = n_f, n_grad
+    print(f"{'Варіант':<16} | {'n':<5} | {'N_f':<7} | {'N_g':<5} | {'кінцева точка':<24} | F")
+    print("-" * 80)
+    for name, path, nf_r, ng_r in [("з рестартами", path_rosen_restarts, nf_r1, ng_r1),
+                                   ("без рестартів", path_rosen_no_restart, nf_r2, ng_r2)]:
+        xr = path[-1]
+        print(f"{name:<16} | {len(path)-1:<5} | {nf_r:<7} | {ng_r:<5} | ({xr[0]:.6f}, {xr[1]:.6f}){'':<2} | {rosenbrock(xr):.2e}")

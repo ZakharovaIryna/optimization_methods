@@ -66,11 +66,11 @@ def newton_raphson_regulated(x0, eps, alpha):
     x = x0
     k = 0
     n_f, n_df, n_d2f = 0, 0, 0
+    # f(x_k) і f'(x_k) рахуємо один раз; далі вони переходять з прийнятої точки x̄
+    fx = f(x); n_f += 1
+    dfx = df(x); n_df += 1
     
     while True:
-        fx = f(x); n_f += 1
-        dfx = df(x); n_df += 1
-        
         if abs(dfx) <= eps:
             d2fx = d2f(x); n_d2f += 1
             print("{:<3} | {:<8.5f} | {:<8.5f} | {:<8.5f} | {:<8.5f} | {:<5} | {:<8} | {:<8} | {:<8}".format(
@@ -87,10 +87,21 @@ def newton_raphson_regulated(x0, eps, alpha):
             S = -dfx / d2fx
             
         t = 1.0
+        done = False
         while True:
             x_bar = x + t * S
+            df_bar = df(x_bar); n_df += 1
+
+            # Спочатку перевірка |f'(x̄)| <= eps, і лише потім обчислення f(x̄)
+            if abs(df_bar) <= eps:
+                print("{:<3} | {:<8.5f} | {:<8.5f} | {:<8.5f} | {:<8.5f} | {:<5.3f} | {:<8.5f} | {:<8} | {:<8.5f}".format(
+                    k, x, fx, dfx, d2fx, t, x_bar, "-", df_bar
+                ))
+                x, dfx = x_bar, df_bar
+                done = True
+                break
+
             f_bar = f(x_bar); n_f += 1
-            df_bar = df(x_bar); n_df += 1  
 
             condition = f_bar <= fx - alpha * t * (dfx**2) / (d2fx if d2fx > 0 else 1.0)
             
@@ -98,12 +109,19 @@ def newton_raphson_regulated(x0, eps, alpha):
                 k, x, fx, dfx, d2fx, t, x_bar, f_bar, df_bar
             ))
             
-            if condition or t < 1e-4:
-                x = x_bar
+            if condition:
+                x, fx, dfx = x_bar, f_bar, df_bar
                 break
             t /= 2.0  
+            if t < 1e-4:
+                # крок 9: дроблення не допомогло — зупиняємось у x_k
+                print("t < 1e-4: дроблення не допомогло, зупинка в x_k")
+                done = True
+                break
             
         k += 1
+        if done:
+            break
         
     print("Резюме Частини Б: x* = {:.5f}, k = {}, звернень (f: {}, f': {}, f'': {})\n".format(x, k, n_f, n_df, n_d2f))
     return x, k, n_f, n_df, n_d2f

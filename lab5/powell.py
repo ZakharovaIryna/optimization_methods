@@ -43,8 +43,10 @@ while True:
         plot_a2 = a2
 
     if a2 <= 0:
+        # парабола гілками вниз: крок від найгіршої точки через найкращу
         best_idx = fx.index(min(fx))
-        x_tilde = x[best_idx] + dx  
+        worst_idx = fx.index(max(fx))
+        x_tilde = 2 * x[best_idx] - x[worst_idx]
     else:
         x_tilde = (x[0] + x[1]) / 2 - a1 / (2 * a2)
 

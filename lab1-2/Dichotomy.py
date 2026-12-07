@@ -1,9 +1,12 @@
+from Sven import sven_method, x0, delta0_work
+
+
 def f(x):
     """Цільова функція f(x) = 1.5 * (x + 3) * (x + 1.5) * (x - 1.1)^2 + 1.5"""
     return 1.5 * (x + 3) * (x + 1.5) * ((x - 1.1) ** 2) + 1.5
 
 
-def dichotomy_method(f, a0, b0, delta=0.01, eps=0.05, max_iter=10):
+def dichotomy_method(f, a0, b0, delta=0.01, eps=0.05, max_iter=100):
     """
     Метод дихотомії для пошуку мінімуму функції f(x).
     
@@ -12,10 +15,11 @@ def dichotomy_method(f, a0, b0, delta=0.01, eps=0.05, max_iter=10):
     :param b0: права межа початкового інтервалу
     :param delta: мале значення рознесення точок (x1 = mid - delta/2, x2 = mid + delta/2)
     :param eps: задана точність (алгоритм зупиняється, коли L_k < eps)
-    :param max_iter: гранична кількість ітерацій
-    :return: список рядків для таблиці
+    :param max_iter: аварійна межа ітерацій (у нормальному прогоні не досягається)
+    :return: список рядків для таблиці та кількість обчислень функції N_f
     """
     table = []
+    n_f = 0
     a, b = a0, b0
     L = b - a
 
@@ -39,6 +43,7 @@ def dichotomy_method(f, a0, b0, delta=0.01, eps=0.05, max_iter=10):
 
         fx1 = f(x1)
         fx2 = f(x2)
+        n_f += 2
 
         if fx1 <= fx2:
             b = x2 
@@ -60,7 +65,7 @@ def dichotomy_method(f, a0, b0, delta=0.01, eps=0.05, max_iter=10):
 
         k += 1
 
-    return table
+    return table, n_f
 
 
 def print_dichotomy_table(table):
@@ -92,12 +97,15 @@ def print_dichotomy_table(table):
 
     print(line)
 
-a0 = -2.7
-b0 = -2.1
+# Інтервал беремо з методу Свенна (Δ₀ = 0,3), а не вписуємо вручну
+_, (a0, b0) = sven_method(f, x0, delta0_work)
 
-delta = 0.01  
-eps = 0.05    
+delta = 0.001  # відстань між точками, δ << ε
+eps = 0.01
 
-table_data = dichotomy_method(f, a0, b0, delta=delta, eps=eps, max_iter=5)
+if __name__ == "__main__":
+    table_data, n_f = dichotomy_method(f, a0, b0, delta=delta, eps=eps)
 
-print_dichotomy_table(table_data)
+    print_dichotomy_table(table_data)
+    last = table_data[-1]
+    print(f"x* = {(last['ak'] + last['bk']) / 2:.5f}, ітерацій = {len(table_data) - 1}, N_f = {n_f}".replace('.', ','))

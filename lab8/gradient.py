@@ -76,7 +76,8 @@ def optimize_gradient(x0, h0, eps, metric):
         Fx = Fb
         h = h_curr  
         
-    return x, k, n_F, n_grad, history
+    # кількість ітерацій = кількість виконаних кроків (k після останньої перевірки градієнта на 1 більше)
+    return x, len(history), n_F, n_grad, history
 
 x0_test = np.array([8.0, 2.0])
 eps = 0.01
@@ -127,36 +128,37 @@ for res in summary_results:
     print(f"{res['metric']:<12} | {res['h0']:<4} | {res['n']:<4} | {res['nF']:<4} | {res['nG']:<6} | {res['total']:<6} | {res['error']:.2e}")
 print("="*80)
 
-plt.figure(figsize=(10, 8))
-x1_vals = np.linspace(-1, 9, 200)
-x2_vals = np.linspace(-4, 3, 200)
-X1, X2 = np.meshgrid(x1_vals, x2_vals)
-Z = 2 * X1**2 + 2 * X2**2 - 3 * X1 * X2 - 15 * X1 + 13 * X2
+for h0_plot in h_variants:
+    plt.figure(figsize=(10, 8))
+    x1_vals = np.linspace(-1, 9, 200)
+    x2_vals = np.linspace(-4, 3, 200)
+    X1, X2 = np.meshgrid(x1_vals, x2_vals)
+    Z = 2 * X1**2 + 2 * X2**2 - 3 * X1 * X2 - 15 * X1 + 13 * X2
 
-levels = [ -29, -20, 0, 20, 50, 100, 180 ]
-cs = plt.contour(X1, X2, Z, levels=levels, cmap='coolwarm')
-plt.clabel(cs, inline=True, fontsize=8)
+    levels = [ -29, -20, 0, 20, 50, 100, 180 ]
+    cs = plt.contour(X1, X2, Z, levels=levels, cmap='coolwarm')
+    plt.clabel(cs, inline=True, fontsize=8)
 
-colors = {'sphere': 'blue', 'cube': 'orange', 'octa': 'green'}
-labels = {'sphere': 'Сферична', 'cube': 'Кубічна', 'octa': 'Октаедрична'}
+    colors = {'sphere': 'blue', 'cube': 'orange', 'octa': 'green'}
+    labels = {'sphere': 'Сферична', 'cube': 'Кубічна', 'octa': 'Октаедрична'}
 
-for metric in ["sphere", "cube", "octa"]:
-    _, _, _, _, hist = optimize_gradient(x0_test, 1.0, eps, metric)
-    traj_x = [hist[0]['x'][0]] + [step['x_next'] if 'x_next' in step else step['x'] for step in hist] 
-    pts = [hist[0]['x']]
-    for step in hist:
-        pts.append(step['x'] + step['h'] * step['d']) 
-    pts = np.array(pts)
-    plt.plot(pts[:, 0], pts[:, 1], marker='o', color=colors[metric], label=labels[metric], linewidth=2)
+    for metric in ["sphere", "cube", "octa"]:
+        _, _, _, _, hist = optimize_gradient(x0_test, h0_plot, eps, metric)
+        traj_x = [hist[0]['x'][0]] + [step['x_next'] if 'x_next' in step else step['x'] for step in hist] 
+        pts = [hist[0]['x']]
+        for step in hist:
+            pts.append(step['x'] + step['h'] * step['d']) 
+        pts = np.array(pts)
+        plt.plot(pts[:, 0], pts[:, 1], marker='o', color=colors[metric], label=labels[metric], linewidth=2)
 
-plt.scatter([x0_test[0]], [x0_test[1]], color='black', s=100, zorder=5, label='Старт x0 (8, 2)')
-plt.scatter([x_exact[0]], [x_exact[1]], color='red', s=100, zorder=5, label='Мінімум x* (3, -1)')
+    plt.scatter([x0_test[0]], [x0_test[1]], color='black', s=100, zorder=5, label='Старт x0 (8, 2)')
+    plt.scatter([x_exact[0]], [x_exact[1]], color='red', s=100, zorder=5, label='Мінімум x* (3, -1)')
 
-plt.title("Траєкторії градіентних методів для трьох метрик (h0 = 1.0)")
-plt.xlabel("x1")
-plt.ylabel("x2")
-plt.legend()
-plt.grid(True)
-plt.axhline(0, color='gray', linewidth=0.5)
-plt.axvline(0, color='gray', linewidth=0.5)
+    plt.title(f"Траєкторії градіентних методів для трьох метрик (h0 = {h0_plot})")
+    plt.xlabel("x1")
+    plt.ylabel("x2")
+    plt.legend()
+    plt.grid(True)
+    plt.axhline(0, color='gray', linewidth=0.5)
+    plt.axvline(0, color='gray', linewidth=0.5)
 plt.show()

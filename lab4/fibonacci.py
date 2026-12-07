@@ -1,4 +1,10 @@
 import math
+import os
+import sys
+
+# Інтервал беремо зі Свенна (lab1-2), як і в ЛБ 2–3
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lab1-2"))
+from Sven import sven_method, x0, delta0_work
 
 def f(x):
     return 1.5 * (x + 3) * (x + 1.5) * ((x - 1.1) ** 2) + 1.5
@@ -11,9 +17,9 @@ def get_fibonacci_sequence(n=50):
 
 F = get_fibonacci_sequence()
 
-x_exact = -2.40 
-a0 = -2.41 
-b0 = -2.39
+# Точний мінімум: корінь f'(x) = 0 на інтервалі (x0 = -2,40 — лише старт Свенна)
+x_exact = -2.403790
+_, (a0, b0) = sven_method(f, x0, delta0_work)   # [-2,7; -2,1], як у ЛБ 2–3
 eps = 0.01
 delta = eps / 10  
 
@@ -56,7 +62,7 @@ if N == 3:
         a_k, b_k = x1, b_k
 
     print(
-        f"{1:<3} | {3:<3} | {1/3:<11.4f} | {1/3:<11.4f} | {a0:<7.4f} | {b0:<7.4f} | {x1:<7.4f} | {x2:<7.4f} | {fx1:<7.4f} | {fx2:<7.4f} | {L_k:<7.4f} | {decision}"
+        f"{1:<3} | {3:<3} | {1/2:<11.4f} | {1/2:<11.4f} | {a0:<7.4f} | {b0:<7.4f} | {x1:<7.4f} | {x2:<7.4f} | {fx1:<7.4f} | {fx2:<7.4f} | {L_k:<7.4f} | {decision}"
     )
 
 else:
@@ -113,10 +119,11 @@ print(f"Кінцева довжина L_кін:          {L_final:.6f}")
 print(f"Точка мінімуму x*:              {x_star:.6f}")
 print(f"Похибка |x* - x*_точн|:          {error:.6f}")
 
-guarantee = L0 / F[N]
+# на останньому кроці (m = 3) точки рознесено на δ, тому гарантія L0 / F_N + δ
+guarantee = L0 / F[N] + delta
 print(f"\n=== 4. ПЕРЕВІРКА ГАРАНТІЇ ===")
-print(f"Перевірка умови L_кін <= L0 / F_N:")
-print(f"{L_final:.6f} <= {L0} / {F[N]} = {guarantee:.6f}")
+print(f"Перевірка умови L_кін <= L0 / F_N + δ:")
+print(f"{L_final:.6f} <= {L0:.4f} / {F[N]} + {delta} = {guarantee:.6f}")
 if L_final <= guarantee + 1e-9:
     print("Умова гарантії СПРАВДЖУЄТЬСЯ.")
 else:

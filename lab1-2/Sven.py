@@ -96,9 +96,20 @@ def print_table(table_data):
         print(f"{row['k']:^14} | {delta_str:^8} | {xk_str:^10} | {fxk_str:^12} | {row['cond']:^18} | {interval_str:^18}")
     
     print(line)
+    # N_f: 3 обчислення на старті + по одному на кожен наступний крок
+    print(f"N_f = {len(table_data) + 2}")
 
 x0 = -2.40    
 delta0 = 0.01   
+# При Δ₀ = 0,01 інтервал [-2,41; -2,39] занадто вузький для ЛБ 2–4.
+# Робочий інтервал для дихотомії, половинного поділу, золотого перерізу
+# і Фібоначчі беремо зі Свенна з Δ₀ = 0,3.
+delta0_work = 0.3
 
-table_data, interval = sven_method(f, x0, delta0)
-print_table(table_data)
+if __name__ == "__main__":
+    table_data, interval = sven_method(f, x0, delta0)
+    print_table(table_data)
+
+    table_data, interval = sven_method(f, x0, delta0_work)
+    print_table(table_data)
+    print(f"Робочий інтервал для ЛБ 2–4: [{interval[0]:.4f} ; {interval[1]:.4f}]".replace('.', ','))
